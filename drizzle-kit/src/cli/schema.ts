@@ -48,7 +48,7 @@ import {
 	UnsupportedCommandDialectCliError,
 } from './errors';
 import { formatMissingHintsText } from './missing-hints-report';
-import { assertOrmCoreVersion, assertPackages, assertStudioNodeVersion, ormVersionGt } from './utils';
+import { assertOrmCoreVersion, assertPackages, assertStudioNodeVersion, ormVersionGt, writeStream } from './utils';
 import { assertCollisions, drivers } from './validations/common';
 import type { LibSQLCredentials } from './validations/libsql';
 import { withStyle } from './validations/outputs';
@@ -379,8 +379,8 @@ export const generate = command({
 	transform: prepareGenerate,
 	handler: async (cfg) => {
 		const env = await runGenerate(cfg);
-		if (outputFormat() === 'json') process.stdout.write(JSON.stringify(env) + '\n');
-		else if (env.status === 'missing_hints') process.stdout.write(formatMissingHintsText(env));
+		if (outputFormat() === 'json') await writeStream(process.stdout, JSON.stringify(env) + '\n');
+		else if (env.status === 'missing_hints') await writeStream(process.stdout, formatMissingHintsText(env));
 		process.exit(statusToExitCode(env.status));
 	},
 });
@@ -572,8 +572,8 @@ export const push = command({
 	transform: preparePush,
 	handler: async (cfg) => {
 		const env = await runPush(cfg);
-		if (outputFormat() === 'json') process.stdout.write(JSON.stringify(env) + '\n');
-		else if (env.status === 'missing_hints') process.stdout.write(formatMissingHintsText(env));
+		if (outputFormat() === 'json') await writeStream(process.stdout, JSON.stringify(env) + '\n');
+		else if (env.status === 'missing_hints') await writeStream(process.stdout, formatMissingHintsText(env));
 		process.exit(statusToExitCode(env.status));
 	},
 });
@@ -640,7 +640,7 @@ export const check = command({
 	transform: prepareCheck,
 	handler: async (cfg) => {
 		const env = await runCheck(cfg);
-		if (outputFormat() === 'json') process.stdout.write(JSON.stringify(env) + '\n');
+		if (outputFormat() === 'json') await writeStream(process.stdout, JSON.stringify(env) + '\n');
 		else if (env.warnings) console.log(env.warnings.map((it) => withStyle.fullWarning(it.message)).join('\n'));
 		else console.log("Everything's fine 🐶🔥");
 		process.exit(statusToExitCode(env.status));
@@ -699,7 +699,7 @@ export const up = command({
 	transform: prepareUp,
 	handler: async (cfg) => {
 		const env = await runUp(cfg);
-		if (outputFormat() === 'json') process.stdout.write(JSON.stringify(env) + '\n');
+		if (outputFormat() === 'json') await writeStream(process.stdout, JSON.stringify(env) + '\n');
 		process.exit(statusToExitCode(env.status));
 	},
 });
@@ -1037,7 +1037,7 @@ export const pull = command({
 	transform: preparePull,
 	handler: async (cfg) => {
 		const env = await runPull(cfg);
-		if (outputFormat() === 'json') process.stdout.write(JSON.stringify(env) + '\n');
+		if (outputFormat() === 'json') await writeStream(process.stdout, JSON.stringify(env) + '\n');
 		process.exit(statusToExitCode(env.status));
 	},
 });
@@ -1277,10 +1277,13 @@ export const exportRaw = command({
 	transform: prepareExport,
 	handler: async (cfg) => {
 		const env = await runExport(cfg);
-		if (outputFormat() === 'json') process.stdout.write(JSON.stringify(env) + '\n');
-		else {
-			if (env.warnings.length > 0) console.log(env.warnings.join('\n\n'));
-			console.log(env.statements.join('\n'));
+		if (outputFormat() === 'json') {
+			await writeStream(process.stdout, JSON.stringify(env) + '\n');
+		} else {
+			if (env.warnings.length > 0) {
+				await writeStream(process.stdout, env.warnings.join('\n\n') + '\n');
+			}
+			await writeStream(process.stdout, env.statements.join('\n') + '\n');
 		}
 		process.exit(statusToExitCode(env.status));
 	},

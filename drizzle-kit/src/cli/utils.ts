@@ -225,3 +225,36 @@ export class QueryError extends Error {
 		super(extractErrorMessage(wrapped), { cause: wrapped });
 	}
 }
+
+export const writeStream = (
+	stream: NodeJS.WritableStream,
+	data: string,
+): Promise<void> => {
+	if (data.length === 0) return Promise.resolve();
+	return new Promise((resolve) => {
+		let settled = false;
+		let fallbackTimer: ReturnType<typeof setImmediate> | undefined;
+		const finish = () => {
+			if (settled) return;
+			settled = true;
+			if (fallbackTimer !== undefined) clearImmediate(fallbackTimer);
+			stream.off('error', onError);
+			stream.off('close', finish);
+			resolve();
+		};
+		const onError = (_err: NodeJS.ErrnoException) => {
+			finish();
+		};
+		stream.once('error', onError);
+		stream.once('close', finish);
+		stream.write(data, (err) => {
+			if (err) {
+				// Node's Writable emits `'error'` on nextTick after invoking the write callback;
+				// keep `onError` attached until it fires (or resolve on the next turn if it does not).
+				fallbackTimer = setImmediate(finish);
+				return;
+			}
+			finish();
+		});
+	});
+};
